@@ -25,7 +25,6 @@ type ConversionType =
 	| 'word'
 	| 'xml';
 type InputType = 'inputFile' | 'resourceId' | 'url';
-type JobOptionsInputType = 'none' | 'inputFile' | 'resourceId';
 
 const structuredTextOptionsExample = JSON.stringify(
 	{
@@ -215,38 +214,31 @@ function createConvertToPdfPreSend(): PreSendAction {
 		if (conversionType === 'postscript' && inputType !== 'url') {
 			const options = this.getNodeParameter('options', {}) as IDataObject;
 			const hasJobOptionsField = Object.prototype.hasOwnProperty.call(options, 'jobOptions');
-			const jobOptionsInputType = this.getNodeParameter(
-				hasJobOptionsField ? 'options.jobOptions.source.inputType' : 'jobOptionsInputType',
-				hasJobOptionsField ? 'inputFile' : 'none',
-			) as JobOptionsInputType;
-			if (!hasJobOptionsField && jobOptionsInputType === 'resourceId') {
-				setBodyProperty(
-					body,
-					'job_options_id',
-					this.getNodeParameter('jobOptionsResourceId', '') as string,
-				);
-			} else if (!hasJobOptionsField && jobOptionsInputType === 'inputFile') {
-				setBodyProperty(
-					body,
-					'job_options',
-					this.getNodeParameter('jobOptionsFileDataFieldName', 'data') as string,
-				);
-				await createDeferredMultipartUploadPreSend({
-					binaryDataPropertyNameParameter: 'jobOptionsFileDataFieldName',
-					fileFieldName: 'job_options',
-				}).call(this, requestOptions);
-			}
+			const jobOptionsInputType = hasJobOptionsField
+				? this.getNodeParameter('options.jobOptions.source.inputType', 'inputFile')
+				: 'none';
 			if (jobOptionsInputType === 'none') {
 				deleteBodyProperty(body, 'job_options');
 				deleteBodyProperty(body, 'job_options_id');
 			} else if (jobOptionsInputType === 'inputFile') {
 				deleteBodyProperty(body, 'job_options_id');
+				const binaryDataPropertyNameParameter = 'options.jobOptions.source.fileDataFieldName';
+				setBodyProperty(
+					body,
+					'job_options',
+					this.getNodeParameter(binaryDataPropertyNameParameter, 'data') as string,
+				);
+				await createDeferredMultipartUploadPreSend({
+					binaryDataPropertyNameParameter,
+					fileFieldName: 'job_options',
+				}).call(this, requestOptions);
 			} else if (jobOptionsInputType === 'resourceId') {
 				deleteBodyProperty(body, 'job_options');
-				const jobOptionsId = getBodyValue(body, 'job_options_id');
+				const jobOptionsId = this.getNodeParameter('options.jobOptions.source.resourceId', '');
 				if (typeof jobOptionsId !== 'string' || jobOptionsId.trim().length === 0) {
 					throw new NodeOperationError(this.getNode(), 'Job Options Resource ID is required.');
 				}
+				setBodyProperty(body, 'job_options_id', jobOptionsId);
 			} else {
 				throw new NodeOperationError(this.getNode(), 'Job Options Input Source has an invalid value.');
 			}
@@ -469,7 +461,7 @@ export const convertToPdfDescription: INodeProperties[] = [
 							},
 							...createSecondaryFileInputSourceFields({
 								operation: 'convertToPdf',
-								nestedPath: 'options.jobOptions.source',
+								nested: true,
 								displayName: 'Input Source',
 								inputTypeName: 'inputType',
 								fileFieldName: 'job_options',
@@ -562,7 +554,7 @@ export const convertToPdfDescription: INodeProperties[] = [
 				},
 				description:
 					'Conversion options for document metadata, tagging, page setup, typography, tables, and format-specific behavior',
-				hint: 'Structured Text Options documentation: <a href="https://docs.pdfrest.com/pdfrest-api-toolkit-cloud/api-reference-guide/tool/convert-to-pdf/POST/pdf.body.structured_text_options/" target="_blank">Learn how to build the object</a>',
+				hint: 'Structured Text Options documentation: <a href="https://docs.pdfrest.com/pdfrest-api-toolkit-cloud/api-reference-guide/tool/convert-to-pdf/POST/pdf.body.structured_text_options/" target="_blank">Learn how to build the object here.</a>',
 				routing: { send: { type: 'body', property: 'structured_text_options' } },
 			},
 			{

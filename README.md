@@ -9,13 +9,14 @@ with file, resource-ID, and URL inputs where supported by each operation.
 The node groups its operations by task:
 
 - **Create and modify:** create blank PDFs; add attachments, images, shapes,
-  tables, and text; create ZUGFeRD or Factur-X invoice PDFs; merge and split
-  PDFs; and set page boxes.
+  tables, and text; highlight and replace text; create ZUGFeRD or Factur-X
+  invoice PDFs; merge and split PDFs; and set page boxes.
 - **Convert:** convert files or webpages to PDF; convert PDFs to BMP, GIF, JPG,
   PNG, TIFF, Excel, PowerPoint, Word, Markdown, PostScript, PDF/A, and PDF/X.
 - **Extract and analyze:** extract images and text, make PDFs searchable with
-  OCR, query PDF information, summarize PDFs, translate PDF text, and validate
-  ZUGFeRD or Factur-X invoice PDFs.
+  OCR, search PDF text with optional AI search on pdfRest Cloud, query PDF
+  information, summarize PDFs, translate PDF text, and validate ZUGFeRD or
+  Factur-X invoice PDFs.
 - **Forms:** import and export form data, flatten forms, and convert XFA forms
   to AcroForms.
 - **Optimize:** compress PDFs, convert colors, flatten annotations, layers, or
@@ -142,12 +143,19 @@ completion. Request-ID responses are returned unchanged; use **Poll for an Async
 Request Result**, then **Retrieve Resource or Its URL by ID** to download an
 asynchronous output file.
 
+Container deployments support the same polling workflow starting with
+pdfRest API Toolkit Container 2.58.0. Use the same self-hosted credential for
+submission, polling, and retrieval. Polling does not extend the configured
+retention period. Replicas must share the output volume or route all three
+calls to the same Container instance.
+
 ## Node.js Compatibility
 
-- Primary tested n8n version: 2.34.5
-- Supported Node.js versions for self-hosted installations: 22 and 24
-- Primary development runtime: Node.js 22.22.0
-- Additional CI target: Node.js 24.19.0
+- Primary tested n8n version: 2.49.9
+- Package runtime supports Node.js 22.22.0 and later 22.x releases, and
+  Node.js 24.19.0 and later 24.x releases.
+- Primary development runtime: Node.js 24.19.0
+- Additional package compatibility check: Node.js 22.22.0
 
 Odd-numbered Node.js releases are not supported. The package adds no external
 runtime dependencies and uses n8n's built-in request helpers.

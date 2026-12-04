@@ -1,5 +1,6 @@
 import {
 	displayParameter,
+	displayParameterPath,
 	getNodeParameters,
 	type IExecuteSingleFunctions,
 	type IHttpRequestOptions,
@@ -54,10 +55,6 @@ function branchContext(inputType: string, conversionType: string): IExecuteSingl
 			if (name === 'conversionType') {
 				expect(fallback).toBe('');
 				return conversionType;
-			}
-			if (name === 'jobOptionsInputType') {
-				expect(fallback).toBe('none');
-				return 'none';
 			}
 			throw new Error(`Unexpected parameter ${name}`);
 		},
@@ -167,7 +164,6 @@ describe('Convert to PDF operation', () => {
 	});
 
 	it('groups optional job options for PostScript or EPS file inputs', () => {
-		expect(getField('jobOptionsInputType')).toBeUndefined();
 		expect(getOptionalField('jobOptions')).toMatchObject({
 			displayName: 'Job Options',
 			type: 'fixedCollection',
@@ -199,24 +195,36 @@ describe('Convert to PDF operation', () => {
 			displayName: 'Job Options Input File Data Field Name',
 			default: 'data',
 			required: true,
-			displayOptions: { show: { '/options.jobOptions.source.inputType': ['inputFile', undefined] } },
-			routing: { send: { type: 'body', property: 'job_options' } },
+			displayOptions: { show: { inputType: ['inputFile', undefined] } },
 		});
 		expect(getJobOptionsField('resourceId')).toMatchObject({
 			displayName: 'Job Options Resource ID',
 			default: '',
 			required: true,
-			displayOptions: { show: { '/options.jobOptions.source.inputType': ['resourceId'] } },
-			routing: { send: { type: 'body', property: 'job_options_id' } },
+			displayOptions: { show: { inputType: ['resourceId'] } },
 		});
 		const jobOptionsInput = (inputType: string) => ({
 			inputType: inputType === 'inputFile' ? 'resourceId' : 'inputFile',
 			options: { jobOptions: { source: { inputType } } },
 		});
-		expect(displayParameter(jobOptionsInput('inputFile'), getJobOptionsField('fileDataFieldName')!, null, undefined)).toBe(true);
-		expect(displayParameter(jobOptionsInput('inputFile'), getJobOptionsField('resourceId')!, null, undefined)).toBe(false);
-		expect(displayParameter(jobOptionsInput('resourceId'), getJobOptionsField('fileDataFieldName')!, null, undefined)).toBe(false);
-		expect(displayParameter(jobOptionsInput('resourceId'), getJobOptionsField('resourceId')!, null, undefined)).toBe(true);
+		expect(getJobOptionsField('fileDataFieldName')?.routing).toBeUndefined();
+		expect(getJobOptionsField('resourceId')?.routing).toBeUndefined();
+		for (const inputType of ['inputFile', 'resourceId']) {
+			for (const [field, expectedInputType] of [
+				['fileDataFieldName', 'inputFile'],
+				['resourceId', 'resourceId'],
+			]) {
+				expect(
+					displayParameterPath(
+						jobOptionsInput(inputType),
+						getJobOptionsField(field)!,
+						'options.jobOptions.source',
+						null,
+						undefined,
+					),
+				).toBe(inputType === expectedInputType);
+			}
+		}
 		const jobOptions = getOptionalField('jobOptions');
 		expect(
 			displayParameter(
@@ -394,7 +402,7 @@ describe('Convert to PDF operation', () => {
 		expect(getOptionalField('structuredTextOptions')).toMatchObject({
 			displayName: 'Structured Text Options',
 			type: 'json',
-			hint: 'Structured Text Options documentation: <a href="https://docs.pdfrest.com/pdfrest-api-toolkit-cloud/api-reference-guide/tool/convert-to-pdf/POST/pdf.body.structured_text_options/" target="_blank">Learn how to build the object</a>',
+			hint: 'Structured Text Options documentation: <a href="https://docs.pdfrest.com/pdfrest-api-toolkit-cloud/api-reference-guide/tool/convert-to-pdf/POST/pdf.body.structured_text_options/" target="_blank">Learn how to build the object here.</a>',
 			displayOptions: { show: structuredVisibility },
 			routing: { send: { type: 'body', property: 'structured_text_options' } },
 		});
@@ -551,7 +559,7 @@ describe('Convert to PDF operation', () => {
 
 	it('keeps only the selected PostScript job options branch', async () => {
 		const preSend = getField('conversionType')?.routing?.send?.preSend?.[0];
-		const withJobOptions = (jobOptionsInputType: string) =>
+		const withJobOptions = (jobOptionsInputType: string, resourceId = 'profile-id') =>
 			({
 				...executionContext,
 				getNodeParameter: (name: string, fallback: unknown) =>
@@ -566,8 +574,7 @@ describe('Convert to PDF operation', () => {
 						'options.jobOptions.source.fileDataFieldName':
 							jobOptionsInputType === 'inputFile' ? 'profile' : '',
 						'options.jobOptions.source.resourceId':
-							jobOptionsInputType === 'resourceId' ? 'profile-id' : '',
-						jobOptionsInputType: 'none',
+							jobOptionsInputType === 'resourceId' ? resourceId : '',
 					})[
 						name as
 							| 'options'
@@ -576,12 +583,11 @@ describe('Convert to PDF operation', () => {
 							| 'options.jobOptions.source.inputType'
 							| 'options.jobOptions.source.fileDataFieldName'
 							| 'options.jobOptions.source.resourceId'
-							| 'jobOptionsInputType'
 					] ?? fallback,
 			}) as IExecuteSingleFunctions;
 		const resourceRequest: IHttpRequestOptions = {
 			url: '/pdf',
-			body: { id: 'source-id', job_options: 'stale', job_options_id: 'profile-id' },
+			body: { id: 'source-id', job_options: 'stale' },
 		};
 		await preSend?.call(withJobOptions('resourceId'), resourceRequest);
 		expect(resourceRequest.body).toEqual({ id: 'source-id', job_options_id: 'profile-id' });
@@ -598,9 +604,9 @@ describe('Convert to PDF operation', () => {
 		await preSend?.call(withJobOptions('none'), defaultRequest);
 		expect(defaultRequest.body).toEqual({ id: 'source-id' });
 		await expect(
-			preSend?.call(withJobOptions('resourceId'), {
+			preSend?.call(withJobOptions('resourceId', ''), {
 				url: '/pdf',
-				body: { id: 'source-id', job_options_id: '' },
+				body: { id: 'source-id' },
 			}),
 		).rejects.toThrow('Job Options Resource ID is required');
 		const inactiveRequest: IHttpRequestOptions = {
@@ -609,21 +615,6 @@ describe('Convert to PDF operation', () => {
 		};
 		await preSend?.call(branchContext('resourceId', 'word'), inactiveRequest);
 		expect(inactiveRequest.body).toEqual({ id: 'source-id' });
-
-		const legacyContext = {
-			...executionContext,
-			getNodeParameter: (name: string, fallback: unknown) =>
-				({
-					options: {},
-					inputType: 'resourceId',
-					conversionType: 'postscript',
-					jobOptionsInputType: 'resourceId',
-					jobOptionsResourceId: 'legacy-profile-id',
-				})[name as 'options' | 'inputType' | 'conversionType' | 'jobOptionsInputType' | 'jobOptionsResourceId'] ?? fallback,
-		} as IExecuteSingleFunctions;
-		const legacyRequest: IHttpRequestOptions = { url: '/pdf', body: { id: 'source-id' } };
-		await preSend?.call(legacyContext, legacyRequest);
-		expect(legacyRequest.body).toEqual({ id: 'source-id', job_options_id: 'legacy-profile-id' });
 	});
 
 	it('sends uploaded job options as multipart with the PostScript input', async () => {
@@ -653,45 +644,12 @@ describe('Convert to PDF operation', () => {
 		};
 		await getField('conversionType')?.routing?.send?.preSend?.[0]?.call(context, request);
 		await getField('inputFileDataFieldName')?.routing?.send?.preSend?.[0]?.call(context, request);
-		await getJobOptionsField('fileDataFieldName')?.routing?.send?.preSend?.[0]?.call(
-			context,
-			request,
-		);
 		await createDeferredMultipartUploadsPreSend().call(context, request);
 		const body = request.body as FormData;
 		expect(body.get('file')).toBeInstanceOf(Blob);
 		expect(body.get('job_options')).toBeInstanceOf(Blob);
 		expect(body.has('job_options_id')).toBe(false);
 		expect(request.headers).not.toHaveProperty('Content-Type');
-
-		const legacyParameters = {
-			...parameters,
-			options: {},
-			jobOptionsInputType: 'inputFile',
-			jobOptionsFileDataFieldName: 'profile',
-		};
-		const legacyContext = {
-			...context,
-			getNodeParameter: (name: string, fallback?: unknown) =>
-				legacyParameters[name as keyof typeof legacyParameters] ?? fallback,
-		} as IExecuteSingleFunctions;
-		const legacyRequest: IHttpRequestOptions = {
-			url: '/pdf',
-			headers: { 'Content-Type': 'application/json' },
-			body: { file: 'source' },
-		};
-		await getField('conversionType')?.routing?.send?.preSend?.[0]?.call(
-			legacyContext,
-			legacyRequest,
-		);
-		await getField('inputFileDataFieldName')?.routing?.send?.preSend?.[0]?.call(
-			legacyContext,
-			legacyRequest,
-		);
-		await createDeferredMultipartUploadsPreSend().call(legacyContext, legacyRequest);
-		const legacyBody = legacyRequest.body as FormData;
-		expect(legacyBody.get('file')).toBeInstanceOf(Blob);
-		expect(legacyBody.get('job_options')).toBeInstanceOf(Blob);
 	});
 
 	it('accepts typed structured-text JSON and rejects non-object values', async () => {
@@ -882,7 +840,7 @@ describe('Convert to PDF operation', () => {
 		expect(responseRequest.headers).toEqual({ Accept: 'application/json' });
 	});
 
-	it('routes every representable body property, including multipart file input', () => {
+	it('routes direct body properties, including the primary file input', () => {
 		const publicDefinition = JSON.stringify(convertToPdfDescription);
 		expect(publicDefinition).toContain('inputFileDataFieldName');
 		expect(publicDefinition).toContain('"property":"file"');
@@ -906,8 +864,6 @@ describe('Convert to PDF operation', () => {
 			'downsample',
 			'image_files',
 			'image_ids',
-			'job_options_id',
-			'job_options',
 			'locale',
 			'output',
 			'page_margin',

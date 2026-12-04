@@ -1,12 +1,23 @@
-import type { INodeProperties } from 'n8n-workflow';
+import {
+	Expression,
+	NodeHelpers,
+	type INodeProperties,
+	type IWorkflowDataProxyData,
+} from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
+import { pdfRestDescription } from '../../../../nodes/PdfRest/actions';
 import { addImageDescription } from '../../../../nodes/PdfRest/actions/addImage.operation';
 import { addShapesDescription } from '../../../../nodes/PdfRest/actions/addShapes.operation';
 import { addTablesDescription } from '../../../../nodes/PdfRest/actions/addTables.operation';
 import { addTextDescription } from '../../../../nodes/PdfRest/actions/addText.operation';
+import { aiSearchPdfDescription } from '../../../../nodes/PdfRest/actions/aiSearchPdf.operation';
+import { highlightPdfDescription } from '../../../../nodes/PdfRest/actions/highlightPdf.operation';
 import { redactionPreviewDescription } from '../../../../nodes/PdfRest/actions/redactionPreview.operation';
+import { replacePdfTextDescription } from '../../../../nodes/PdfRest/actions/replacePdfText.operation';
+import { searchPdfDescription } from '../../../../nodes/PdfRest/actions/searchPdf.operation';
 import { setPageBoxesDescription } from '../../../../nodes/PdfRest/actions/setPageBoxes.operation';
 import { signDescription } from '../../../../nodes/PdfRest/actions/sign.operation';
+import { searchSelectionsExample } from '../../../../nodes/PdfRest/helpers/searchModify';
 
 interface NoticeCase {
 	description: INodeProperties[];
@@ -90,11 +101,16 @@ describe('JSON documentation notices', () => {
 
 			const notice = description[Math.max(...jsonFieldIndexes) + 1];
 			expect(notice).toMatchObject({
-				displayName: `${label} documentation: <a href="${url}" target="_blank">Learn how to build the object</a>`,
+				displayName: `${label} documentation: <a href="${url}" target="_blank">Learn how to build the object here.</a>`,
 				name: noticeName,
 				type: 'notice',
 				default: '',
-				displayOptions: { show: { operation: [operation] } },
+				displayOptions: {
+					show: {
+						operation: [operation],
+						...(operation === 'redactionPreview' ? { matchSource: ['findText'] } : {}),
+					},
+				},
 			});
 
 			const optionalFieldNames = description.flatMap((field) =>
@@ -103,4 +119,109 @@ describe('JSON documentation notices', () => {
 			expect(optionalFieldNames).not.toContain(noticeName);
 		},
 	);
+
+	it.each([
+		[
+			'Search PDF',
+			'searches',
+			searchPdfDescription,
+			'search-pdf/POST/search-results.body.searches/',
+		],
+		[
+			'AI Search PDF',
+			'searches',
+			aiSearchPdfDescription,
+			'ai-search-pdf/POST/ai-search-results.body.searches/',
+		],
+		[
+			'Highlight PDF Text',
+			'searches',
+			highlightPdfDescription,
+			'highlight-pdf/POST/pdf-with-highlighted-text.body.searches/',
+		],
+		[
+			'Highlight PDF Text',
+			'selections',
+			highlightPdfDescription,
+			'highlight-pdf/POST/pdf-with-highlighted-text/',
+		],
+		[
+			'Replace PDF Text',
+			'replacements',
+			replacePdfTextDescription,
+			'replace-pdf-text/POST/pdf-with-replaced-text.body.replacements/',
+		],
+		[
+			'Replace PDF Text',
+			'selections',
+			replacePdfTextDescription,
+			'replace-pdf-text/POST/pdf-with-replaced-text/',
+		],
+		[
+			'Redaction Preview',
+			'selections',
+			redactionPreviewDescription,
+			'redact-pdf/POST/pdf-with-redacted-text-preview/',
+		],
+	] as const)('links %s %s beside its default', (tool, name, description, path) => {
+		const index = description.findIndex((field) => field.name === name);
+		expect(index).toBeGreaterThanOrEqual(0);
+		const field = description[index];
+		const url = `https://docs.pdfrest.com/pdfrest-api-toolkit-cloud/api-reference-guide/tool/${path}`;
+		expect(field.type).toBe('json');
+		const notice = description[index + 1];
+		expect(notice).toMatchObject({
+			name: `${name}Notice`,
+			type: 'notice',
+			displayOptions: field.displayOptions,
+		});
+		const link = `<a href="${url}" target="_blank">Learn how to build the object here.</a>`;
+		if (name === 'selections' && tool !== 'Replace PDF Text') {
+			expect(notice.displayName).toBe(
+				`Connect a previous Search PDF or AI Search PDF node and use the same PDF you searched. ${link}`,
+			);
+		} else {
+			expect(notice.displayName).toBe(`${field.displayName} documentation: ${link}`);
+		}
+		if (name === 'selections') {
+			const operation = field.displayOptions!.show!.operation[0];
+			const operationField = pdfRestDescription.find(
+				(parameter) => parameter.name === 'operation',
+			)!;
+			const matchSource = description.find((parameter) => parameter.name === 'matchSource')!;
+			const getParameters = (matchSourceValue: string, selections?: string) =>
+				NodeHelpers.getNodeParameters(
+					[operationField, matchSource, field],
+					{ operation, matchSource: matchSourceValue, ...(selections ? { selections } : {}) },
+					true,
+					false,
+					null,
+					null,
+				);
+			expect(getParameters('findText')).not.toHaveProperty('selections');
+			const savedSelections = JSON.stringify(searchSelectionsExample);
+			expect(getParameters('selections', savedSelections)?.selections).toBe(savedSelections);
+			const defaultExpression = getParameters('selections')?.selections as string;
+			expect(defaultExpression).toBe('={{ $json.matches }}');
+			const data = { $json: searchSelectionsExample } as unknown as IWorkflowDataProxyData;
+			expect(new Expression('UTC').resolveSimpleParameterValue(defaultExpression, data)).toEqual(
+				searchSelectionsExample.matches,
+			);
+		} else {
+			const example = field.default as string;
+			expect(example).toContain('\n  ');
+			expect(example).toBe(JSON.stringify(JSON.parse(example), null, 2));
+		}
+	});
+
+	it('links to redaction padding documentation from the optional field hint', () => {
+		const options = redactionPreviewDescription.find(({ name }) => name === 'options')?.options;
+		const padding = options?.find(({ name }) => name === 'redactionPadding') as INodeProperties;
+		const example = padding.default as string;
+		expect(example).toContain('\n  ');
+		expect(example).toBe(JSON.stringify(JSON.parse(example), null, 2));
+		expect(padding.hint).toContain(
+			'<a href="https://docs.pdfrest.com/pdfrest-api-toolkit-cloud/api-reference-guide/tool/redact-pdf/POST/pdf-with-redacted-text-preview.body.redaction_padding/" target="_blank">View examples and parameters here.</a>',
+		);
+	});
 });

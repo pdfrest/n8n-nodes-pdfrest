@@ -12,7 +12,22 @@ interface NonEmptyBodyStringFieldOptions {
 	bodyProperty: string;
 	description: string;
 	password?: boolean;
+	placeholder?: string;
 }
+
+export const sendFileOutputName: PreSendAction = async function (request) {
+	const body = request.body as IDataObject;
+	if (body?.output_type !== 'file') return request;
+
+	// n8n routes collection fields against root parameters. Read the visible
+	// sibling from Output Type's hook so the configured value reaches the API.
+	const output = this.getNodeParameter('options.output', '');
+	if (typeof output !== 'string') {
+		throw new NodeOperationError(this.getNode(), 'Output File Name must be a string.');
+	}
+	if (output.trim()) request.body = { ...body, output };
+	return request;
+};
 
 function createNonEmptyBodyStringPreSend(
 	bodyProperty: string,
@@ -44,6 +59,7 @@ export function createNonEmptyBodyStringField({
 	bodyProperty,
 	description,
 	password = false,
+	placeholder,
 }: NonEmptyBodyStringFieldOptions): INodeProperties {
 	return {
 		displayName,
@@ -51,6 +67,7 @@ export function createNonEmptyBodyStringField({
 		type: 'string',
 		...(password ? { typeOptions: { password: true } } : {}),
 		default: '',
+		...(placeholder ? { placeholder } : {}),
 		description,
 		routing: {
 			send: {

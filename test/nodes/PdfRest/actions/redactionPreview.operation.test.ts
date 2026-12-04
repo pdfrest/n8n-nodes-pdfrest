@@ -1,9 +1,19 @@
-import type { IExecuteSingleFunctions, IHttpRequestOptions } from 'n8n-workflow';
+import { Expression } from 'n8n-workflow';
+import type {
+	IExecuteSingleFunctions,
+	IHttpRequestOptions,
+	IWorkflowDataProxyData,
+} from 'n8n-workflow';
 import { describe, expect, it } from 'vitest';
 import {
 	redactionPreviewDescription,
 	redactionPreviewOperation,
 } from '../../../../nodes/PdfRest/actions/redactionPreview.operation';
+
+import { createMultipartFormData } from '../../../../nodes/PdfRest/helpers/multipart';
+import { searchSelectionsExample } from '../../../../nodes/PdfRest/helpers/searchModify';
+
+const getRedactions = () => redactionPreviewDescription.find(({ name }) => name === 'redactions')!;
 
 function getOptionalField(name: string) {
 	return redactionPreviewDescription
@@ -47,21 +57,21 @@ describe('Preview Text Redactions operation', () => {
 			displayOptions: { show: { operation: ['redactionPreview'] } },
 			routing: { send: { type: 'body', property: 'id' } },
 		});
-		expect(redactionPreviewDescription[1]).toMatchObject({
+		expect(getRedactions()).toMatchObject({
 			displayName: 'Redactions',
 			name: 'redactions',
 			type: 'json',
 			required: true,
-			displayOptions: { show: { operation: ['redactionPreview'] } },
+			displayOptions: { show: { operation: ['redactionPreview'], matchSource: ['findText'] } },
 			routing: { send: { type: 'body', property: 'redactions' } },
 		});
-		expect(redactionPreviewDescription[1].routing?.send?.preSend).toHaveLength(1);
-		expect(String(redactionPreviewDescription[1].default)).toContain('\n');
-		expect(() => JSON.parse(redactionPreviewDescription[1].default as string)).not.toThrow();
+		expect(getRedactions().routing?.send?.preSend).toHaveLength(1);
+		expect(String(getRedactions().default)).toContain('\n');
+		expect(() => JSON.parse(getRedactions().default as string)).not.toThrow();
 	});
 
 	it('accepts and serializes every redaction branch from typed JSON', async () => {
-		const preSend = redactionPreviewDescription[1].routing?.send?.preSend?.[0];
+		const preSend = getRedactions().routing?.send?.preSend?.[0];
 		const presets = [
 			'email',
 			'phone_number',
@@ -88,7 +98,7 @@ describe('Preview Text Redactions operation', () => {
 	});
 
 	it('accepts literal JSON and normalizes it to the API string property', async () => {
-		const preSend = redactionPreviewDescription[1].routing?.send?.preSend?.[0];
+		const preSend = getRedactions().routing?.send?.preSend?.[0];
 		const input = '[ { "type": "preset", "value": "email" } ]';
 		const request: IHttpRequestOptions = {
 			url: '/preview',
@@ -115,7 +125,7 @@ describe('Preview Text Redactions operation', () => {
 		['non-string regex', [{ type: 'regex', value: false }]],
 		['unknown preset', [{ type: 'preset', value: 'passport' }]],
 	])('rejects %s', async (_case, redactions) => {
-		const preSend = redactionPreviewDescription[1].routing?.send?.preSend?.[0];
+		const preSend = getRedactions().routing?.send?.preSend?.[0];
 		const request: IHttpRequestOptions = { url: '/preview', body: { redactions } };
 		await expect(preSend?.call(nodeContext, request)).rejects.toThrow(/Redactions must/);
 	});
@@ -132,6 +142,7 @@ describe('Preview Text Redactions operation', () => {
 		expect(optionalFields.options?.map(({ name }) => name)).toEqual([
 			'includeFileInfo',
 			'output',
+			'redactionPadding',
 			'responseType',
 		]);
 
@@ -182,6 +193,68 @@ describe('Preview Text Redactions operation', () => {
 		expect(responseRequest.headers).toEqual({ Accept: 'application/json' });
 	});
 
+	it('keeps find text as the default mode and prefills selections from matches', () => {
+		const source = redactionPreviewDescription.find(({ name }) => name === 'matchSource');
+		const field = redactionPreviewDescription.find(({ name }) => name === 'selections')!;
+		expect(source?.default).toBe('findText');
+		expect(field.displayOptions?.show?.matchSource).toEqual(['selections']);
+		expect(field.default).toBe('={{ $json.matches }}');
+	});
+
+	describe.each(['resourceId', 'inputFile'])('selections with %s input', (inputType) => {
+		it.each(['the default expression', 'an object expression'])(
+			'prepares the same request for %s',
+			async (source) => {
+				const field = redactionPreviewDescription.find(({ name }) => name === 'selections')!;
+				const expression =
+					source === 'the default expression'
+						? (field.default as string)
+						: '={{ { matches: $json.matches } }}';
+				const expected = searchSelectionsExample;
+				const data = { $json: expected } as unknown as IWorkflowDataProxyData;
+				const selections = new Expression('UTC').resolveSimpleParameterValue(expression, data);
+				const request = { url: '/preview', body: { selections } };
+				const context = { getNodeParameter: () => inputType } as unknown as IExecuteSingleFunctions;
+
+				await field.routing!.send!.preSend![0].call(context, request);
+
+				expect(request.body).toEqual({
+					selections: inputType === 'inputFile' ? JSON.stringify(expected) : expected,
+				});
+			},
+		);
+	});
+
+	it.each(['resourceId', 'inputFile'])('encodes padding for %s', async (inputType) => {
+		const padding = getOptionalField('redactionPadding')!;
+		const context = { getNodeParameter: () => inputType } as unknown as IExecuteSingleFunctions;
+		const request: IHttpRequestOptions = {
+			url: '/preview',
+			body: { redaction_padding: padding.default },
+		};
+		await padding.routing!.send!.preSend![0].call(context, request);
+		const expected = { top: 4, right: 0, bottom: 4, left: 0 };
+		if (inputType === 'resourceId') {
+			expect(request.body).toEqual({ redaction_padding: expected });
+		} else {
+			const encoded = await new Response(createMultipartFormData(request)).text();
+			expect(encoded).toContain(
+				'Content-Disposition: form-data; name="redaction_padding"\r\nContent-Type: application/json',
+			);
+			expect(encoded).toContain(JSON.stringify(expected));
+		}
+	});
+
+	it.each([{ top: -1 }, { top: 'four' }, { inside: 4 }, []])(
+		'rejects invalid padding %j',
+		async (value) => {
+			const prepare = getOptionalField('redactionPadding')!.routing!.send!.preSend![0];
+			await expect(
+				prepare.call(nodeContext, { url: '/preview', body: { redaction_padding: value } }),
+			).rejects.toThrow('Redaction Padding must contain nonnegative numbers');
+		},
+	);
+
 	it('exposes only exact JSON properties and no binary input', () => {
 		const publicDefinition = JSON.stringify(redactionPreviewDescription);
 		expect(publicDefinition).not.toContain('inputType');
@@ -195,6 +268,12 @@ describe('Preview Text Redactions operation', () => {
 				option.routing?.send?.type === 'body' ? [option.routing.send.property] : [],
 			),
 		]);
-		expect(bodyProperties).toEqual(['id', 'redactions', 'output']);
+		expect(bodyProperties).toEqual([
+			'id',
+			'redactions',
+			'selections',
+			'output',
+			'redaction_padding',
+		]);
 	});
 });

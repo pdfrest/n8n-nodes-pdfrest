@@ -246,12 +246,12 @@ function createLogoBranchPreSend(): PreSendAction {
 			}
 			nextBody.logo_file = binaryDataPropertyName.trim();
 			requestOptions.body = nextBody;
-			return hasLogoGroup
-				? requestOptions
-				: createDeferredMultipartUploadPreSend({
-						binaryDataPropertyNameParameter: 'options.logoFileDataFieldName',
-						fileFieldName: 'logo_file',
-					}).call(this, requestOptions);
+			return createDeferredMultipartUploadPreSend({
+				binaryDataPropertyNameParameter: hasLogoGroup
+					? 'options.logo.source.fileDataFieldName'
+					: 'options.logoFileDataFieldName',
+				fileFieldName: 'logo_file',
+			}).call(this, requestOptions);
 		}
 
 		if (inputType === 'resourceId') {
@@ -385,7 +385,7 @@ export const signDescription: INodeProperties[] = [
 	},
 	{
 		displayName:
-			'Signature Configuration documentation: <a href="https://docs.pdfrest.com/pdfrest-api-toolkit-cloud/api-reference-guide/tool/sign-pdf/POST/signed-pdf.body.signature_configuration/" target="_blank">Learn how to build the object</a>',
+			'Signature Configuration documentation: <a href="https://docs.pdfrest.com/pdfrest-api-toolkit-cloud/api-reference-guide/tool/sign-pdf/POST/signed-pdf.body.signature_configuration/" target="_blank">Learn how to build the object here.</a>',
 		name: 'signatureConfigurationNotice',
 		type: 'notice',
 		default: '',
@@ -443,7 +443,7 @@ export const signDescription: INodeProperties[] = [
 							},
 							...createSecondaryFileInputSourceFields({
 								operation: 'sign',
-								nestedPath: 'options.logo.source',
+								nested: true,
 								inputTypeName: 'inputType',
 								fileFieldName: 'logo_file',
 								fileInputDataFieldName: 'fileDataFieldName',

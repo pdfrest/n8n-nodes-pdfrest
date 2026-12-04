@@ -295,17 +295,19 @@ function createAddImagePreSend(): PreSendAction {
 
 		if (tagEnabled) {
 			nextBody.tag_enabled = true;
+			const language = this.getNodeParameter('options.tagLanguage', null);
 			if (
-				nextBody.tag_language !== undefined &&
-				(typeof nextBody.tag_language !== 'string' ||
-					(!grandfatheredLanguageTags.has(nextBody.tag_language.toLowerCase()) &&
-						!languageTagPattern.test(nextBody.tag_language)))
+				language !== null &&
+				(typeof language !== 'string' ||
+					(!grandfatheredLanguageTags.has(language.toLowerCase()) &&
+						!languageTagPattern.test(language)))
 			) {
 				throw new NodeOperationError(
 					this.getNode(),
 					'Tag Language must be a valid BCP 47 language tag.',
 				);
 			}
+			if (language !== null) nextBody.tag_language = language;
 		} else {
 			if (nextBody.tag_enabled !== undefined) nextBody.tag_enabled = false;
 			delete nextBody.tag_language;
@@ -420,7 +422,7 @@ export const addImageDescription: INodeProperties[] = [
 	},
 	{
 		displayName:
-			'Image Objects documentation: <a href="https://docs.pdfrest.com/pdfrest-api-toolkit-cloud/api-reference-guide/tool/add-to-pdf/POST/pdf-with-added-image/" target="_blank">Learn how to build the object</a>',
+			'Image Objects documentation: <a href="https://docs.pdfrest.com/pdfrest-api-toolkit-cloud/api-reference-guide/tool/add-to-pdf/POST/pdf-with-added-image/" target="_blank">Learn how to build the object here.</a>',
 		name: 'imageObjectsNotice',
 		type: 'notice',
 		default: '',
@@ -457,7 +459,6 @@ export const addImageDescription: INodeProperties[] = [
 				default: 'en-US',
 				displayOptions: { show: { tagEnabled: [true] } },
 				description: 'The BCP 47 language tag for the added image tag metadata',
-				routing: { send: { type: 'body', property: 'tag_language' } },
 			},
 		],
 	},

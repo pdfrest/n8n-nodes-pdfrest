@@ -16,9 +16,13 @@ const liveWorkflowNodes = [
 ];
 
 describe('live workflow output downloads', () => {
-	it('uses existing processing branches as single and multiple output download canaries', () => {
+	it('uses PDF and JSON processing branches as output download canaries', () => {
 		const downloadCanaries = liveWorkflowNodes.filter(
-			(node) => node.type === 'CUSTOM.pdfRest' && node.parameters.downloadOutputFiles === true,
+			(node) =>
+				node.type === 'CUSTOM.pdfRest' &&
+				(node.parameters.downloadOutputFiles === true ||
+					(node.parameters.options as Record<string, unknown> | undefined)?.downloadOutputFiles ===
+						true),
 		);
 
 		expect(downloadCanaries).toEqual([
@@ -50,7 +54,30 @@ describe('live workflow output downloads', () => {
 					outputFileDataFieldName: 'unzippedFile',
 				}),
 			}),
+			expect.objectContaining({
+				name: 'Search PDF',
+				onError: 'continueErrorOutput',
+				parameters: expect.objectContaining({
+					operation: 'searchPdf',
+					options: expect.objectContaining({
+						outputType: 'file',
+						downloadOutputFiles: true,
+						outputFileDataFieldName: 'searchResults',
+					}),
+				}),
+			}),
 		]);
+	});
+
+	it('validates the JSON search download metadata', () => {
+		const recorder = multipartUploadWorkflow.nodes.find(
+			({ name }) => name === 'Record Search PDF Result',
+		) as WorkflowNode | undefined;
+		const expression = recorder?.parameters.jsonOutput;
+		expect(expression).toContain('binary?.searchResults?.data');
+		expect(expression).toContain('searchResults.fileName');
+		expect(expression).toContain("searchResults.mimeType === 'application/json'");
+		expect(expression).toContain('OutputDownloadValidationError');
 	});
 
 	it.each([

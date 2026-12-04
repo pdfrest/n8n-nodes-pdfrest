@@ -1158,9 +1158,13 @@
       "parameters": {
         "operation": "rasterize",
         "options": {
-          "includeFileInfo": false
+          "includeFileInfo": false,
+          "colorModel": "cmyk",
+          "resolution": 144
         },
-        "requestOptions": {}
+        "requestOptions": {},
+        "inputType": "inputFile",
+        "inputFileDataFieldName": "data"
       },
       "type": "CUSTOM.pdfRest",
       "typeVersion": 1,
@@ -1489,7 +1493,7 @@
     },
     {
       "parameters": {
-        "numberInputs": 6
+        "numberInputs": 7
       },
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
@@ -1898,9 +1902,13 @@
         "operation": "redactionPreview",
         "redactions": "[{\"type\":\"preset\",\"value\":\"date\"}]",
         "options": {
-          "includeFileInfo": false
+          "includeFileInfo": false,
+          "redactionPadding": "{\"top\":4,\"right\":0,\"bottom\":4,\"left\":0}"
         },
-        "requestOptions": {}
+        "requestOptions": {},
+        "inputType": "inputFile",
+        "inputFileDataFieldName": "data",
+        "matchSource": "findText"
       },
       "type": "CUSTOM.pdfRest",
       "typeVersion": 1,
@@ -3139,6 +3147,482 @@
       ],
       "id": "f4aa7d02-1886-4ff0-b02d-3c47060569f6",
       "name": "Record Aggregate PostScript and Job Options Error"
+    },
+    {
+      "parameters": {
+        "operation": "searchPdf",
+        "inputType": "inputFile",
+        "inputFileDataFieldName": "data",
+        "searches": "[{\"type\":\"literal\",\"value\":\"minutes\"}]",
+        "options": {
+          "includeFileInfo": false,
+          "pages": "1",
+          "outputType": "file",
+          "downloadOutputFiles": true,
+          "outputFileDataFieldName": "searchResults"
+        },
+        "requestOptions": {}
+      },
+      "type": "CUSTOM.pdfRest",
+      "typeVersion": 1,
+      "position": [
+        -912,
+        14016
+      ],
+      "id": "8733c6c2-7076-4ca6-badb-3df32596dc5a",
+      "name": "Search PDF",
+      "executeOnce": true,
+      "credentials": {
+        "pdfRestApi": {
+          "id": "ON04bE7YVBE2OCC6",
+          "name": "pdfRest account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $input.item.error ? { error: { node: $prevNode.name, details: { name: $input.item.error?.name, message: $input.item.error?.message, description: $input.item.error?.description, httpCode: $input.item.error?.httpCode, itemIndex: $itemIndex, responseMessage: typeof $input.item.error?.context?.data?.error === 'string' ? $input.item.error.context.data.error : undefined } } } : $input.item.binary?.searchResults?.data && typeof $input.item.binary.searchResults.fileName === 'string' && $input.item.binary.searchResults.fileName.length > 0 && $input.item.binary.searchResults.mimeType === 'application/json' ? {} : { error: { node: $prevNode.name, details: { name: 'OutputDownloadValidationError', message: 'Downloaded output must contain persisted file data, a filename, and the application/json MIME type', itemIndex: $itemIndex } } } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -464,
+        14016
+      ],
+      "id": "536b697a-f974-4636-9b96-9aaaf96a1c00",
+      "name": "Record Search PDF Result"
+    },
+    {
+      "parameters": {
+        "fileSelector": "test/fixtures/02-sworn-declaration.pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        -1136,
+        14208
+      ],
+      "id": "f2fcb993-ba7a-4cfd-8bdb-4445f92c816f",
+      "name": "Read Sworn Declaration for AI Search",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "aiSearchPdf",
+        "inputType": "inputFile",
+        "inputFileDataFieldName": "data",
+        "searches": "[{\"type\":\"ai_preset\",\"value\":\"person_name\"}]",
+        "options": {
+          "includeFileInfo": false,
+          "pages": "1"
+        },
+        "requestOptions": {}
+      },
+      "type": "CUSTOM.pdfRest",
+      "typeVersion": 1,
+      "position": [
+        -912,
+        14208
+      ],
+      "id": "8c3196db-6cfa-4ab2-ae2f-b78f09f77349",
+      "name": "AI Search PDF",
+      "executeOnce": true,
+      "credentials": {
+        "pdfRestApi": {
+          "id": "ON04bE7YVBE2OCC6",
+          "name": "pdfRest account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $input.item.error ? { error: { node: $prevNode.name, details: { name: $input.item.error?.name, message: $input.item.error?.message, description: $input.item.error?.description, httpCode: $input.item.error?.httpCode, itemIndex: $itemIndex, responseMessage: typeof $input.item.error?.context?.data?.error === 'string' ? $input.item.error.context.data.error : undefined } } } : {} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -464,
+        14208
+      ],
+      "id": "275ecb69-570f-4a52-b6e3-7df4112852fe",
+      "name": "Record AI Search PDF Result"
+    },
+    {
+      "parameters": {
+        "operation": "highlightPdf",
+        "inputType": "inputFile",
+        "inputFileDataFieldName": "data",
+        "matchSource": "findText",
+        "searches": "[{\"type\":\"literal\",\"value\":\"minutes\"}]",
+        "options": {
+          "includeFileInfo": false,
+          "pages": "1"
+        },
+        "requestOptions": {}
+      },
+      "type": "CUSTOM.pdfRest",
+      "typeVersion": 1,
+      "position": [
+        -912,
+        14400
+      ],
+      "id": "a9887da5-bd37-4ccb-923b-4db57b2106c2",
+      "name": "Highlight PDF Text",
+      "executeOnce": true,
+      "credentials": {
+        "pdfRestApi": {
+          "id": "ON04bE7YVBE2OCC6",
+          "name": "pdfRest account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $input.item.error ? { error: { node: $prevNode.name, details: { name: $input.item.error?.name, message: $input.item.error?.message, description: $input.item.error?.description, httpCode: $input.item.error?.httpCode, itemIndex: $itemIndex, responseMessage: typeof $input.item.error?.context?.data?.error === 'string' ? $input.item.error.context.data.error : undefined } } } : {} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -464,
+        14400
+      ],
+      "id": "174c6e62-48b3-4139-abd1-4ebfbc17ee23",
+      "name": "Record Highlight PDF Text Result"
+    },
+    {
+      "parameters": {
+        "operation": "searchPdf",
+        "inputType": "inputFile",
+        "inputFileDataFieldName": "data",
+        "searches": "[{\"type\":\"literal\",\"value\":\"minutes\"}]",
+        "options": {
+          "includeFileInfo": false,
+          "pages": "1"
+        },
+        "requestOptions": {}
+      },
+      "type": "CUSTOM.pdfRest",
+      "typeVersion": 1,
+      "position": [
+        -912,
+        14784
+      ],
+      "id": "0940b200-d0bb-4b75-86c3-d367944e8496",
+      "name": "Find Matches for Replacement",
+      "executeOnce": true,
+      "credentials": {
+        "pdfRestApi": {
+          "id": "ON04bE7YVBE2OCC6",
+          "name": "pdfRest account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return { json: $json, binary: $('Read/Write Files from Disk').first().binary };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -672,
+        14784
+      ],
+      "id": "1640abd8-99f7-4f7a-887c-a61918a8f5bb",
+      "name": "Attach Original PDF to Replacement Matches",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "replacePdfText",
+        "inputType": "inputFile",
+        "inputFileDataFieldName": "data",
+        "matchSource": "selections",
+        "replacementText": "time",
+        "layoutMode": "reflow",
+        "selections": "={{ $json.matches }}",
+        "options": {
+          "includeFileInfo": false
+        },
+        "requestOptions": {}
+      },
+      "type": "CUSTOM.pdfRest",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        14784
+      ],
+      "id": "8f109514-bc41-44c8-9006-848aeeb74db9",
+      "name": "Replace PDF Text",
+      "executeOnce": true,
+      "credentials": {
+        "pdfRestApi": {
+          "id": "ON04bE7YVBE2OCC6",
+          "name": "pdfRest account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $input.item.error ? { error: { node: $prevNode.name, details: { name: $input.item.error?.name, message: $input.item.error?.message, description: $input.item.error?.description, httpCode: $input.item.error?.httpCode, itemIndex: $itemIndex, responseMessage: typeof $input.item.error?.context?.data?.error === 'string' ? $input.item.error.context.data.error : undefined } } } : {} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -192,
+        14784
+      ],
+      "id": "46db7cb3-d2f1-479a-a353-e6e680840383",
+      "name": "Record Replace PDF Text Result"
+    },
+    {
+      "parameters": {
+        "operation": "replacePdfText",
+        "inputType": "inputFile",
+        "inputFileDataFieldName": "data",
+        "matchSource": "findText",
+        "replacements": "[{\"search\":{\"type\":\"literal\",\"value\":\"minutes\"},\"replacement\":\"time\",\"layout_mode\":\"reflow\"}]",
+        "options": {
+          "includeFileInfo": false,
+          "pages": "1"
+        },
+        "requestOptions": {}
+      },
+      "type": "CUSTOM.pdfRest",
+      "typeVersion": 1,
+      "position": [
+        -912,
+        14592
+      ],
+      "id": "012da427-bdeb-47eb-b08a-3fa7ded4b337",
+      "name": "Replace PDF Text Using Search Rules",
+      "executeOnce": true,
+      "credentials": {
+        "pdfRestApi": {
+          "id": "ON04bE7YVBE2OCC6",
+          "name": "pdfRest account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $input.item.error ? { error: { node: $prevNode.name, details: { name: $input.item.error?.name, message: $input.item.error?.message, description: $input.item.error?.description, httpCode: $input.item.error?.httpCode, itemIndex: $itemIndex, responseMessage: typeof $input.item.error?.context?.data?.error === 'string' ? $input.item.error.context.data.error : undefined } } } : {} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -192,
+        14592
+      ],
+      "id": "270135db-42f3-4456-84f0-75f46dc807b2",
+      "name": "Record Replace PDF Text Using Search Rules Result"
+    },
+    {
+      "parameters": {
+        "operation": "searchPdf",
+        "inputType": "inputFile",
+        "inputFileDataFieldName": "data",
+        "searches": "[{\"type\":\"literal\",\"value\":\"minutes\"}]",
+        "options": {
+          "includeFileInfo": false,
+          "pages": "1"
+        },
+        "requestOptions": {}
+      },
+      "type": "CUSTOM.pdfRest",
+      "typeVersion": 1,
+      "position": [
+        -912,
+        14976
+      ],
+      "id": "1805dd20-c349-4aa1-ba96-814760fe1acb",
+      "name": "Find Matches for Highlighting",
+      "executeOnce": true,
+      "credentials": {
+        "pdfRestApi": {
+          "id": "ON04bE7YVBE2OCC6",
+          "name": "pdfRest account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return { json: $json, binary: $('Read/Write Files from Disk').first().binary };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -672,
+        14976
+      ],
+      "id": "473b860d-7171-4454-8bd0-28fee9ec27f0",
+      "name": "Attach Original PDF to Highlighting Matches",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "highlightPdf",
+        "inputType": "inputFile",
+        "inputFileDataFieldName": "data",
+        "matchSource": "selections",
+        "selections": "={{ $json.matches }}",
+        "options": {
+          "includeFileInfo": false
+        },
+        "requestOptions": {}
+      },
+      "type": "CUSTOM.pdfRest",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        14976
+      ],
+      "id": "11b57613-df44-47ed-870a-25069766634c",
+      "name": "Highlight PDF Text Using Existing Matches",
+      "executeOnce": true,
+      "credentials": {
+        "pdfRestApi": {
+          "id": "ON04bE7YVBE2OCC6",
+          "name": "pdfRest account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $input.item.error ? { error: { node: $prevNode.name, details: { name: $input.item.error?.name, message: $input.item.error?.message, description: $input.item.error?.description, httpCode: $input.item.error?.httpCode, itemIndex: $itemIndex, responseMessage: typeof $input.item.error?.context?.data?.error === 'string' ? $input.item.error.context.data.error : undefined } } } : {} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -192,
+        14976
+      ],
+      "id": "9a6ca4bd-ca3a-4e4d-bbd0-298c1e74bbcf",
+      "name": "Record Highlight PDF Text Using Existing Matches Result"
+    },
+    {
+      "parameters": {
+        "operation": "searchPdf",
+        "inputType": "inputFile",
+        "inputFileDataFieldName": "data",
+        "searches": "[{\"type\":\"literal\",\"value\":\"minutes\"}]",
+        "options": {
+          "includeFileInfo": false,
+          "pages": "1"
+        },
+        "requestOptions": {}
+      },
+      "type": "CUSTOM.pdfRest",
+      "typeVersion": 1,
+      "position": [
+        -912,
+        15168
+      ],
+      "id": "3cbbf0c5-8e39-40dd-8c6e-1f43963dcec4",
+      "name": "Find Matches for Redaction Preview",
+      "executeOnce": true,
+      "credentials": {
+        "pdfRestApi": {
+          "id": "ON04bE7YVBE2OCC6",
+          "name": "pdfRest account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return { json: $json, binary: $('Read/Write Files from Disk').first().binary };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -672,
+        15168
+      ],
+      "id": "0a36764b-ea66-4cd9-9f27-50a1313a5d99",
+      "name": "Attach Original PDF to Redaction Preview Matches",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "redactionPreview",
+        "inputType": "inputFile",
+        "inputFileDataFieldName": "data",
+        "matchSource": "selections",
+        "selections": "={{ $json.matches }}",
+        "options": {
+          "includeFileInfo": false,
+          "redactionPadding": "{\"top\":4,\"right\":0,\"bottom\":4,\"left\":0}"
+        },
+        "requestOptions": {}
+      },
+      "type": "CUSTOM.pdfRest",
+      "typeVersion": 1,
+      "position": [
+        -432,
+        15168
+      ],
+      "id": "6523f57b-7c60-446b-a820-9e6ffb9fe9ec",
+      "name": "Preview Text Redactions Using Existing Matches",
+      "executeOnce": true,
+      "credentials": {
+        "pdfRestApi": {
+          "id": "ON04bE7YVBE2OCC6",
+          "name": "pdfRest account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $input.item.error ? { error: { node: $prevNode.name, details: { name: $input.item.error?.name, message: $input.item.error?.message, description: $input.item.error?.description, httpCode: $input.item.error?.httpCode, itemIndex: $itemIndex, responseMessage: typeof $input.item.error?.context?.data?.error === 'string' ? $input.item.error.context.data.error : undefined } } } : {} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -192,
+        15168
+      ],
+      "id": "0af03e39-1a8a-4c27-9fce-2ca7f6f8b1b1",
+      "name": "Record Preview Text Redactions Using Existing Matches Result"
+    },
+    {
+      "parameters": {
+        "numberInputs": 7
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        48,
+        14304
+      ],
+      "id": "12ba880b-ddb6-4bbb-b8af-da933b44a857",
+      "name": "Merge Search and Modification Results"
     }
   ],
   "connections": {
@@ -3227,6 +3711,11 @@
           },
           {
             "node": "Read PostScript and Job Options",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Sworn Declaration for AI Search",
             "type": "main",
             "index": 0
           }
@@ -3461,6 +3950,36 @@
           },
           {
             "node": "Upload for Resource Retrieval",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search PDF",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Highlight PDF Text",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Find Matches for Replacement",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Replace PDF Text Using Search Rules",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Find Matches for Highlighting",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Find Matches for Redaction Preview",
             "type": "main",
             "index": 0
           }
@@ -5615,6 +6134,346 @@
             "node": "Merge Complex Results 2",
             "type": "main",
             "index": 4
+          }
+        ]
+      ]
+    },
+    "Search PDF": {
+      "main": [
+        [
+          {
+            "node": "Record Search PDF Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Search PDF Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Search PDF Result": {
+      "main": [
+        [
+          {
+            "node": "Merge Search and Modification Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Sworn Declaration for AI Search": {
+      "main": [
+        [
+          {
+            "node": "AI Search PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record AI Search PDF Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Search PDF": {
+      "main": [
+        [
+          {
+            "node": "Record AI Search PDF Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record AI Search PDF Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record AI Search PDF Result": {
+      "main": [
+        [
+          {
+            "node": "Merge Search and Modification Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Highlight PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Record Highlight PDF Text Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Highlight PDF Text Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Highlight PDF Text Result": {
+      "main": [
+        [
+          {
+            "node": "Merge Search and Modification Results",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Find Matches for Replacement": {
+      "main": [
+        [
+          {
+            "node": "Attach Original PDF to Replacement Matches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Replace PDF Text Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Original PDF to Replacement Matches": {
+      "main": [
+        [
+          {
+            "node": "Replace PDF Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Replace PDF Text Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace PDF Text": {
+      "main": [
+        [
+          {
+            "node": "Record Replace PDF Text Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Replace PDF Text Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Replace PDF Text Result": {
+      "main": [
+        [
+          {
+            "node": "Merge Search and Modification Results",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Replace PDF Text Using Search Rules": {
+      "main": [
+        [
+          {
+            "node": "Record Replace PDF Text Using Search Rules Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Replace PDF Text Using Search Rules Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Replace PDF Text Using Search Rules Result": {
+      "main": [
+        [
+          {
+            "node": "Merge Search and Modification Results",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Find Matches for Highlighting": {
+      "main": [
+        [
+          {
+            "node": "Attach Original PDF to Highlighting Matches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Highlight PDF Text Using Existing Matches Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Original PDF to Highlighting Matches": {
+      "main": [
+        [
+          {
+            "node": "Highlight PDF Text Using Existing Matches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Highlight PDF Text Using Existing Matches Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Highlight PDF Text Using Existing Matches": {
+      "main": [
+        [
+          {
+            "node": "Record Highlight PDF Text Using Existing Matches Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Highlight PDF Text Using Existing Matches Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Highlight PDF Text Using Existing Matches Result": {
+      "main": [
+        [
+          {
+            "node": "Merge Search and Modification Results",
+            "type": "main",
+            "index": 5
+          }
+        ]
+      ]
+    },
+    "Find Matches for Redaction Preview": {
+      "main": [
+        [
+          {
+            "node": "Attach Original PDF to Redaction Preview Matches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Preview Text Redactions Using Existing Matches Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Original PDF to Redaction Preview Matches": {
+      "main": [
+        [
+          {
+            "node": "Preview Text Redactions Using Existing Matches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Preview Text Redactions Using Existing Matches Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preview Text Redactions Using Existing Matches": {
+      "main": [
+        [
+          {
+            "node": "Record Preview Text Redactions Using Existing Matches Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Preview Text Redactions Using Existing Matches Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Preview Text Redactions Using Existing Matches Result": {
+      "main": [
+        [
+          {
+            "node": "Merge Search and Modification Results",
+            "type": "main",
+            "index": 6
+          }
+        ]
+      ]
+    },
+    "Merge Search and Modification Results": {
+      "main": [
+        [
+          {
+            "node": "Merge All Workflow Results",
+            "type": "main",
+            "index": 6
           }
         ]
       ]

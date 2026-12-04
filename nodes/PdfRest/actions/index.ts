@@ -71,6 +71,10 @@ import { uploadDescription, uploadOperation } from './upload.operation';
 import { validateZugferdDescription, validateZugferdOperation } from './validateZugferd.operation';
 import { watermarkDescription, watermarkOperation } from './watermark.operation';
 import { zipDescription, zipOperation } from './zip.operation';
+import { searchPdfDescription, searchPdfOperation } from './searchPdf.operation';
+import { aiSearchPdfDescription, aiSearchPdfOperation } from './aiSearchPdf.operation';
+import { highlightPdfDescription, highlightPdfOperation } from './highlightPdf.operation';
+import { replacePdfTextDescription, replacePdfTextOperation } from './replacePdfText.operation';
 import { createPdfRestRequestLogger } from '../helpers/requestLogger';
 import { createPdfRestRequestSanitizer } from '../helpers/requestSanitizer';
 import { createInputSourceFields } from '../helpers/inputSource';
@@ -126,6 +130,10 @@ const operationOptions = [
 	redactionApplyOperation,
 	redactionPreviewOperation,
 	requestStatusOperation,
+	replacePdfTextOperation,
+	highlightPdfOperation,
+	aiSearchPdfOperation,
+	searchPdfOperation,
 	restrictOperation,
 	setPageBoxesOperation,
 	signOperation,
@@ -184,7 +192,11 @@ function addInputFileSources(description: INodeProperties[]): INodeProperties[] 
 
 		const [operation] = property.displayOptions.show.operation;
 		return typeof operation === 'string' && !operationsWithInputSources.has(operation)
-			? createInputSourceFields({ operation, file: { deferUpload: true } })
+			? createInputSourceFields({
+					operation,
+					file: { deferUpload: true },
+					resourceIdPlaceholder: property.placeholder,
+				})
 			: [property];
 	});
 }
@@ -199,6 +211,9 @@ function addOutputDownloadFields(description: INodeProperties[]): INodePropertie
 		const operation = operations.length === 1 ? operations[0] : undefined;
 		if (typeof operation !== 'string') return [property];
 
+		if (property.options?.some((option) => option.name === 'downloadOutputFiles')) {
+			return [property];
+		}
 		const outputDownloadFields = createOperationOutputDownloadFields(operation);
 		if (outputDownloadFields.length === 0) return [property];
 		const [downloadOutputFiles, outputFileDataFieldName] = outputDownloadFields;
@@ -285,6 +300,10 @@ const basePdfRestDescription: INodeProperties[] = [
 	...flattenLayersDescription,
 	...flattenTransparenciesDescription,
 	...requestStatusDescription,
+	...replacePdfTextDescription,
+	...highlightPdfDescription,
+	...aiSearchPdfDescription,
+	...searchPdfDescription,
 	...restrictDescription,
 	...ocrDescription,
 	...pdfInfoDescription,

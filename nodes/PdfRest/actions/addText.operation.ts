@@ -272,16 +272,19 @@ function createTaggingPreSend(): PreSendAction {
 			return requestOptions;
 		}
 
+		const language = this.getNodeParameter('options.tagLanguage', null);
 		if (
-			nextBody.tag_language !== undefined &&
-			(typeof nextBody.tag_language !== 'string' ||
-				nextBody.tag_language.length < 1 ||
-				!isBcp47LanguageTag(nextBody.tag_language))
+			language !== null &&
+			(typeof language !== 'string' || language.length < 1 || !isBcp47LanguageTag(language))
 		) {
 			throw new NodeOperationError(
 				this.getNode(),
 				'Tag Language must be a valid BCP 47 language tag.',
 			);
+		}
+		if (language !== null) {
+			nextBody.tag_language = language;
+			requestOptions.body = nextBody;
 		}
 		return requestOptions;
 	};
@@ -319,7 +322,7 @@ export const addTextDescription: INodeProperties[] = [
 	},
 	{
 		displayName:
-			'Text Objects documentation: <a href="https://docs.pdfrest.com/pdfrest-api-toolkit-cloud/api-reference-guide/tool/add-to-pdf/POST/pdf-with-added-text.body.text_objects/" target="_blank">Learn how to build the object</a>',
+			'Text Objects documentation: <a href="https://docs.pdfrest.com/pdfrest-api-toolkit-cloud/api-reference-guide/tool/add-to-pdf/POST/pdf-with-added-text.body.text_objects/" target="_blank">Learn how to build the object here.</a>',
 		name: 'textObjectsNotice',
 		type: 'notice',
 		default: '',
@@ -370,13 +373,6 @@ export const addTextDescription: INodeProperties[] = [
 					},
 				},
 				description: 'The BCP 47 language tag for newly added tagged text',
-				routing: {
-					send: {
-						type: 'body',
-						property: 'tag_language',
-						preSend: [createTaggingPreSend()],
-					},
-				},
 			},
 		],
 	},

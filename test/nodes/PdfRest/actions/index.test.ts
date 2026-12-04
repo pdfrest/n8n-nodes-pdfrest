@@ -6,8 +6,9 @@ describe('pdfRest description', () => {
 		const operation = pdfRestDescription.find((field) => field.name === 'operation');
 		const options = operation?.options ?? [];
 
-		expect(options).toHaveLength(57);
+		expect(options).toHaveLength(61);
 		expect(options.map((option) => option.action)).toEqual([
+			'Analyze · Search PDF (AI)',
 			'Analyze · Summarize PDF (AI)',
 			'Analyze · Translate PDF (AI)',
 			'Convert · File or Webpage to PDF',
@@ -28,6 +29,7 @@ describe('pdfRest description', () => {
 			'Extract · Images from PDF',
 			'Extract · OCR PDF (Make Searchable)',
 			'Extract · Query PDF Info (Metadata)',
+			'Extract · Search PDF Text',
 			'Extract · Text from PDF',
 			'Files · Delete File by ID',
 			'Files · Delete Files by ID',
@@ -46,7 +48,9 @@ describe('pdfRest description', () => {
 			'Modify · Add Tables to PDF',
 			'Modify · Add Text to PDF',
 			'Modify · Create Blank PDF',
+			'Modify · Highlight PDF Text',
 			'Modify · Merge PDFs',
+			'Modify · Replace PDF Text',
 			'Modify · Set Page Boxes (Crop, Trim)',
 			'Modify · Split PDF',
 			'Optimize · Compress PDF',
@@ -71,7 +75,7 @@ describe('pdfRest description', () => {
 	it('uses exactly one Input File-default source selector for every eligible operation', () => {
 		const selectors = pdfRestDescription.filter((field) => field.name === 'inputType');
 
-		expect(selectors).toHaveLength(51);
+		expect(selectors).toHaveLength(55);
 		for (const selector of selectors) {
 			expect(selector.default).toBe('inputFile');
 		}
@@ -82,7 +86,7 @@ describe('pdfRest description', () => {
 			}
 			return counts;
 		}, {});
-		expect(Object.values(selectorCounts)).toEqual(new Array(51).fill(1));
+		expect(Object.values(selectorCounts)).toEqual(new Array(55).fill(1));
 	});
 
 	it('sorts operations alphabetically by bucketed action text', () => {
@@ -96,7 +100,7 @@ describe('pdfRest description', () => {
 		const operation = pdfRestDescription.find((field) => field.name === 'operation');
 		const options = operation?.options ?? [];
 
-		expect(options).toHaveLength(57);
+		expect(options).toHaveLength(61);
 		for (const option of options) {
 			expect(option.description, `${String(option.name)} description`).toEqual(expect.any(String));
 			expect(
@@ -143,11 +147,10 @@ describe('pdfRest description', () => {
 		const optionalFields = pdfRestDescription.filter(
 			(field) => field.name === 'options' && field.type === 'collection',
 		);
-		for (const field of optionalFields) {
-			expect(field.options?.map((option) => option.name)).not.toEqual(
-				expect.arrayContaining(['downloadOutputFiles', 'outputFileDataFieldName']),
-			);
-		}
+		const operationsWithNestedDownloads = optionalFields
+			.filter((field) => field.options?.some((option) => option.name === 'downloadOutputFiles'))
+			.flatMap((field) => field.displayOptions?.show?.operation ?? []);
+		expect(operationsWithNestedDownloads.sort()).toEqual(['aiSearchPdf', 'searchPdf']);
 
 		const downloadFields = pdfRestDescription.filter(
 			(field) => field.name === 'downloadOutputFiles',
@@ -156,8 +159,8 @@ describe('pdfRest description', () => {
 			(field) => field.displayOptions?.show?.operation ?? [],
 		);
 
-		expect(downloadFields).toHaveLength(50);
-		expect(operationsWithDownloads).toHaveLength(50);
+		expect(downloadFields).toHaveLength(52);
+		expect(operationsWithDownloads).toHaveLength(52);
 		expect(operationsWithDownloads).not.toEqual(
 			expect.arrayContaining([
 				'deleteResource',
